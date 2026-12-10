@@ -5,3 +5,4 @@ app-laptop/framework-charge-limit ~amd64
 sys-fs/btrfs-autoscrub ~amd64
 app-backup/rewind ~amd64
 media-gfx/dotwork ~amd64
+app-meta/* ~amd64
