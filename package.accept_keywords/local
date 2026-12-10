@@ -1,0 +1,7 @@
+app-misc/libation-bin ~amd64
+net-vpn/netbird-bin ~amd64
+app-laptop/fw-fanctrl ~amd64
+app-laptop/framework-charge-limit ~amd64
+sys-fs/btrfs-autoscrub ~amd64
+app-backup/rewind ~amd64
+media-gfx/dotwork ~amd64

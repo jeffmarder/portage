@@ -1,0 +1,2 @@
+# systemd-cryptsetup unlocks the LUKS volume in the initramfs.
+sys-apps/systemd cryptsetup

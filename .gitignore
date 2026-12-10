@@ -1,0 +1,12 @@
+# Portage's keyring for binary packages: private keys, made on each machine.
+/gnupg/
+# Set with eselect profile on each machine.
+/make.profile
+# Written by packages when they are installed.
+/savedconfig/
+# The one per-machine link.
+/host
+# Pending config updates and editor leftovers.
+._cfg*
+*~
+*.swp

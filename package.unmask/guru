@@ -1,0 +1,6 @@
+app-shells/zsh-autosuggestions::guru
+app-shells/direnv::guru
+net-vpn/mullvadvpn-app::guru
+dev-vcs/lazygit::guru
+app-office/obsidian::guru
+app-admin/chezmoi::guru

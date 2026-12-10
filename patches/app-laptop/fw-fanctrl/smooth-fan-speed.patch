@@ -1,0 +1,37 @@
+diff --color -ru a/src/fw_fanctrl/FanController.py b/src/fw_fanctrl/FanController.py
+--- a/src/fw_fanctrl/FanController.py	2026-12-02 23:58:06.726201780 -0500
++++ b/src/fw_fanctrl/FanController.py	2026-12-02 23:58:06.741344757 -0500
+@@ -135,9 +135,22 @@
+             return self.get_actual_temperature()
+         return float(round(sum(sliced_temp_history) / len(sliced_temp_history), 2))
+ 
++    # Fan speed may change by at most this many percent per speed update
++    # (every fanSpeedUpdateFrequency seconds), so it eases instead of surging.
++    MAX_SPEED_STEP_UP = 10
++    MAX_SPEED_STEP_DOWN = 5
++    # Above this instantaneous temperature, follow it rather than the moving
++    # average and allow a faster ramp up.
++    PANIC_TEMPERATURE = 98
++    PANIC_SPEED_STEP_UP = 25
++
+     def get_effective_temperature(self, current_temp, time_interval):
+-        # the moving average temperature count for 2/3 of the effective temperature
+-        return float(round(min(self.get_moving_average_temperature(time_interval), current_temp), 2))
++        # Smooth in both directions. Upstream used min(average, current), which
++        # smooths rising temperatures but drops the fan the instant the
++        # temperature dips, so bursty loads make the fan surge.
++        if current_temp >= self.PANIC_TEMPERATURE:
++            return float(current_temp)
++        return self.get_moving_average_temperature(time_interval)
+ 
+     def adapt_speed(self, current_temp):
+         current_strategy = self.get_current_strategy()
+@@ -156,6 +169,8 @@
+         else:
+             slope = (max_point["speed"] - min_point["speed"]) / (max_point["temp"] - min_point["temp"])
+             new_speed = int(min_point["speed"] + (current_temp - min_point["temp"]) * slope)
++        step_up = self.PANIC_SPEED_STEP_UP if current_temp >= self.PANIC_TEMPERATURE else self.MAX_SPEED_STEP_UP
++        new_speed = max(self.speed - self.MAX_SPEED_STEP_DOWN, min(self.speed + step_up, new_speed))
+         if self.active:
+             self.set_speed(new_speed)
+ 
