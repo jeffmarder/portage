@@ -1,32 +1,32 @@
-# One environment on several Gentoo machines, with plain Portage and Git
+# One environment on several Gentoo machines, with plain Portage, Git and chezmoi
 
-Written 2026-12-09. This is the whole pattern in one place: what it is, how each piece
-works, how to use it day to day, how to add a machine, and (last) how to convert
-fw13-gentoo to it. It replaces `portage-in-git.md` and
-`second-roles-and-config-packages.md` in this folder.
+Updated 2026-12-10, after fw13-gentoo was converted to it. This is the whole pattern in one
+place: what it is, how each piece works, and how to use it day to day. Setting up a new
+machine is in `README.md`, next to this file.
 
 There is no helper program. Every step is a file you edit or a stock command.
 
 ## 1. The idea
 
-Three things decide what a Gentoo machine is, and each gets one home in Git:
+Four things decide what a machine is, and each gets one home in Git:
 
 | What | Where it lives | How it travels |
 |---|---|---|
 | How things are built: USE flags, keywords, masks, make.conf | `/etc/portage`, which is itself a Git repository | `git pull` |
-| Which programs are installed | one metapackage in your overlay; its USE flags are roles | `git pull`, then `emerge` |
-| Your own system settings under /etc | small packages in your overlay that install the files | the same |
+| Which programs are installed | one metapackage in the overlay; its USE flags are roles | `git pull`, then `emerge` |
+| My own system settings under /etc | small packages in the overlay that install the files | the same |
+| Files in my home directory | a chezmoi repository, `~/.local/share/chezmoi` | `chezmoi update` |
 
-What differs between machines is kept small and explicit: three files per machine under
-`/etc/portage/hosts/NAME/`, and which roles the machine turns on.
+What differs between machines is kept small and explicit: two files per machine under
+`/etc/portage/hosts/NAME/`, one of which says which roles the machine turns on.
 
 You keep working the way you always have. Try a program with `emerge -1`, edit a file in
-/etc/portage, and decide afterwards what to keep. Keeping something is a line in a file
-and a commit.
+/etc/portage or in your home, and decide afterwards what to keep. Keeping something is a
+line in a file and a commit.
 
-Not covered, on purpose: files in your home directory (use chezmoi), files that other
-packages own, and state such as enabled services, firewall rules, saved networks and
-printers. Those are set on each machine with their own tools.
+Not covered, on purpose: files that other packages own, and state such as enabled
+services, firewall rules, saved networks, printers and backup profiles. Those are set on
+each machine with their own tools.
 
 ## 2. /etc/portage as a Git repository
 
@@ -34,7 +34,7 @@ printers. Those are set on each machine with their own tools.
 sync by hand, and `git status` there shows what you changed since the last commit.
 
     /etc/portage/
-      .gitignore
+      .gitignore  README.md  gentoo-pattern.md
       make.conf/
         00-common.conf                         tracked: everything every machine shares
         50-host.conf -> ../host/make.conf      tracked link
@@ -54,8 +54,11 @@ How the per-machine part works:
   So the host file is read after the common one.
 - `host` is a link each machine makes once, to its own directory under `hosts/`. The two
   links that go through it are the same on every machine, so they are tracked.
+- A link's target is read from the directory the link is in. `package.use/00-host` points
+  to `../host/package.use`, which is `/etc/portage/host/package.use`, whatever directory
+  you were in when you made it.
 - Portage follows links, skips `.git` and names starting with a dot, and ignores top-level
-  names it does not know (`hosts`, `host`).
+  names it does not know (`hosts`, `host`, the two documents).
 
 **What goes in the host files.** As little as possible:
 
@@ -67,6 +70,11 @@ How the per-machine part works:
 Everything else is common. A keyword, USE line, mask or patch for a package that is not
 installed does nothing, so settings for laptop-only packages can sit in the common files
 on a desktop.
+
+Overlays travel this way too. `repos.conf/` is tracked, so GURU and the Brave overlay are
+defined on every machine, and `emerge --sync` clones any that are missing. The matching
+mask and unmask files (everything in the overlay masked, chosen packages unmasked) are
+tracked beside them.
 
 **What is not tracked** (the `.gitignore`):
 
@@ -88,11 +96,15 @@ first commit on a machine.
 
 **Working with a root-owned repository:**
 
-    git config --global --add safe.directory /etc/portage    # once: status, diff, log without sudo
+    git config --global --add safe.directory /etc/portage    # once per user
     cd /etc/portage && git diff                              # what did I change?
     sudo git commit -am "pipewire: v4l"
     sudo --preserve-env=SSH_AUTH_SOCK git push               # root uses your SSH agent
     sudo --preserve-env=SSH_AUTH_SOCK git pull
+
+Git refuses to work in a repository another user owns. The `safe.directory` line tells it,
+for your user, that this one is trusted, so `status`, `diff` and `log` work without sudo.
+Anything that writes still needs sudo.
 
 `emerge --autounmask-write` puts its changes in `package.use/zz-autounmask` (and the
 matching keyword file). Read them in `git diff` and commit them, or move the lines into a
@@ -100,7 +112,7 @@ named file first.
 
 ## 3. Programs: one metapackage, roles as USE flags
 
-Your overlay (`/var/db/repos/local`, its own Git repository, owned by you) holds one
+The overlay (`/var/db/repos/local`, its own Git repository, owned by you) holds one
 package that installs nothing and depends on everything you want:
 
     # app-meta/environment/environment-20261209.ebuild
@@ -113,7 +125,7 @@ package that installs nothing and depends on everything you want:
     LICENSE="metapackage"
     SLOT="0"
     KEYWORDS="~amd64"
-    IUSE="desktop dev laptop"
+    IUSE="desktop productivity media dev virt laptop framework gaming"
 
     RDEPEND="
         app-admin/sudo
@@ -125,37 +137,57 @@ package that installs nothing and depends on everything you want:
         dev? (
             app-containers/podman
         )
-        laptop? (
-            sys-power/power-profiles-daemon
-        )
     "
+
+The roles as they stand:
+
+| Role | What it brings |
+|---|---|
+| (none) | system tools, shell, neovim, git, chezmoi, networking, Btrfs, the kernel |
+| `desktop` | Plasma, KDE apps, browsers, fonts, printing, VPN clients, Flatpak |
+| `productivity` | LibreOffice, Obsidian, Calibre, Libation |
+| `media` | GIMP, Inkscape, Kdenlive |
+| `dev` | podman, distrobox, editors, direnv, just, language tools, gh, lazygit |
+| `virt` | libvirt, virt-manager, virtiofsd |
+| `laptop` | power-profiles-daemon, fprintd, sof-firmware |
+| `framework` | framework_tool, fw-fanctrl, framework-charge-limit |
+| `gaming` | game-device-udev-rules |
 
 - Lines outside a block are for every machine. A `flag? ( ... )` block is a role.
 - A machine says which roles it has in its host file:
 
       # /etc/portage/hosts/NAME/package.use
-      app-meta/* desktop dev laptop
+      app-meta/* desktop productivity dev
 
   `app-meta/*` covers the metapackage and the settings packages of section 4. Flags a
   package does not have are ignored.
 - The world file (`/var/lib/portage/world`) holds one line, `app-meta/environment`. That
   is what makes the metapackage the single list: anything not reachable from it is removed
-  by `emerge --depclean`.
+  by `emerge --depclean`. A program that still has its own line in world stays installed
+  whatever the ebuild says.
 - Something for one machine only is a role that only that machine turns on.
 - The overlay needs `app-meta` in `profiles/categories`, and Portage needs to accept its
   `~amd64` packages: one line, `app-meta/* ~amd64`, in `package.accept_keywords/`.
+
+`emerge --depclean` reports `Packages in world: 2` on fw13-gentoo: the metapackage and the
+`kernel-lts` set (`/etc/portage/sets/kernel-lts`, listed in `world_sets`), which pins
+`gentoo-kernel-bin` to 6.18. The kernel is also a line in the metapackage. Both were kept.
 
 **After changing the ebuild, rename it** to a new version, so Portage records the new list:
 
     cd /var/db/repos/local/app-meta/environment
     git mv environment-*.ebuild environment-$(date +%Y%m%d).ebuild     # add .1 for a second change that day
 
+`git mv` only works on a file Git already tracks. For an ebuild that has never been
+committed, edit it freely; no rename is needed until it has been installed once.
+
 Editing in place mostly works too, because Portage reads dependencies from the overlay by
 default (`--dynamic-deps`, emerge(1)); the rename removes the doubt.
 
 ## 4. Settings: a file under /etc as a package
 
-For a setting of your own that every machine (or every machine with a role) should have:
+None of these exist yet; this is the form for the first one. For a setting of your own
+that every machine (or every machine with a role) should have:
 
     # app-meta/etc-sshd/etc-sshd-20261209.ebuild
     EAPI=8
@@ -196,7 +228,79 @@ Rules:
 - **Not secrets, not state.**
 - Make one only when you catch yourself making the same /etc change on a second machine.
 
-## 5. Day to day
+## 5. Home directory: chezmoi
+
+Portage installs for the whole system as root, so it has no business writing into one
+user's home. Dotfiles also change far more often than /etc, and many programs rewrite
+their own. chezmoi is built for exactly that, so home files are its job, in a third
+repository: `~/.local/share/chezmoi`, an ordinary Git repository you own.
+
+| To | Do |
+|---|---|
+| Start managing a file | `chezmoi add ~/.config/foo/config.toml` |
+| Save a change you made to a managed file | edit it in place, then `chezmoi re-add` |
+| See what would change in home | `chezmoi diff` |
+| Bring this machine up to date | `chezmoi update` (a pull, then an apply) |
+| List what is managed | `chezmoi managed` |
+| First time on a new machine | `chezmoi init --apply URL-OF-DOTFILES` |
+
+chezmoi does not commit or push. `add` and `re-add` only change files in the repository;
+commit them yourself (`cd ~/.local/share/chezmoi`). It remembers what it last wrote, so
+`apply` and `update` stop and ask before overwriting a file that changed on this machine:
+show the diff, overwrite, or skip. To keep the local version, `chezmoi re-add`.
+
+**What to add, and how:**
+
+- **One file, not its directory,** whenever the directory also holds logs, sockets,
+  sessions or tokens: `~/.config/herdr/config.toml`, `~/.ssh/config`. Never `~/.ssh`.
+- **Not files that mix settings with machine state.** In Plasma that is `kwinrc` (desktop
+  and screen IDs), `dolphinrc` and `spectaclerc` (timestamps, last paths), `kdeglobals`,
+  `kglobalshortcutsrc`, the panel file, `mimeapps.list`. For those, set single keys:
+
+      kwriteconfig6 --file kwinrc --group Desktops --key Number 4
+
+  A script of such lines can live in the repository as `run_onchange_plasma.sh`; chezmoi
+  runs it on `apply` whenever its contents change. Not set up yet.
+- **Not settings that differ on every machine anyway,** such as Vorta's backup profiles.
+- **Something that comes from elsewhere** is an external, not a copy. oh-my-zsh is cloned
+  from its own repository by `.chezmoiexternal.toml`:
+
+      [".oh-my-zsh"]
+          type = "git-repo"
+          url = "https://github.com/ohmyzsh/ohmyzsh.git"
+          refreshPeriod = "168h"
+
+  Files named `.chezmoi*` live only in the repository and are read from there; they are
+  committed, not added.
+
+**Roles.** A dotfile for a program that is not installed does nothing, so most need no
+condition. Where a line would fail without its program, guard it in the file itself:
+
+    (( $+commands[direnv] )) && eval "$(direnv hook zsh)"
+
+**Several users.** Each user has their own chezmoi configuration and repository in their
+own home. Programs come from the one system-wide metapackage; dotfiles are per person.
+
+## 6. Flatpaks
+
+Flatpak is outside Portage, so the metapackage cannot list them. Pick one way of
+installing each program and use it on every machine: the autostart entry, the command
+name and the place the settings live all differ between a Flatpak and a package. Prefer
+a package (Gentoo, GURU or the overlay) where one exists, since it follows roles.
+
+For the rest, the list can be a script in the chezmoi repository, run whenever it changes:
+
+    # ~/.local/share/chezmoi/run_onchange_flatpaks.sh
+    #!/bin/sh
+    command -v flatpak >/dev/null || exit 0
+    flatpak install -y --noninteractive flathub \
+        io.missioncenter.MissionCenter \
+        it.mijorus.gearlever
+
+It only adds: removing a line uninstalls nothing. Not set up yet; the Flatpaks on
+fw13-gentoo were installed by hand.
+
+## 7. Day to day
 
 | To | Do |
 |---|---|
@@ -206,7 +310,8 @@ Rules:
 | Remove a program everywhere | delete its line, rename, commit; machines drop it at their next update |
 | Change a USE flag, keyword or mask | edit /etc/portage as always, then `sudo git commit` |
 | Give a machine a role, or take one away | edit the `app-meta/*` line in its host file, commit, update |
-| Publish | push both repositories |
+| Keep a dotfile | `chezmoi add` it, or `chezmoi re-add` after a change; commit |
+| Publish | push the three repositories |
 | Bring a machine up to date | the update, below |
 
 **Why `-1`.** `emerge -1` (`--oneshot`) installs without writing to the world file. Portage
@@ -214,10 +319,9 @@ still works out keywords, unmasks and USE changes as usual, and those land in /e
 where `git diff` shows them. If you keep the program, its line in the metapackage and
 those settings are committed and travel together. A plain `emerge foo` writes to the world
 file instead: the program then survives `--depclean` on that machine only and never
-reaches the others. `cat /var/lib/portage/world` should always show one line; if it shows
-more, `sudo emerge --deselect PKG` and add the line to the metapackage if you want it.
-(To make this the default, set `EMERGE_DEFAULT_OPTS="--oneshot"` in the common make.conf;
-not tried here.)
+reaches the others. If the world file shows more than one line, `sudo emerge --deselect PKG`
+and add the line to the metapackage if you want it. (To make this the default, set
+`EMERGE_DEFAULT_OPTS="--oneshot"` in the common make.conf; not tried here.)
 
 **The update,** on any machine:
 
@@ -226,227 +330,64 @@ not tried here.)
     sudo emerge --sync
     sudo emerge -avuDN @world
     sudo emerge --ask --depclean
+    chezmoi update
+    flatpak update
 
 Read the `--depclean` list before saying yes. It is also your reminder: a program you tried
-with `-1` and never added shows up there.
+with `-1` and never added shows up there. Its summary should say `Packages in world: 2`;
+a larger number means the world file has grown.
 
-**What have I not saved?** Three commands, no tool:
+**What have I not saved?** Four commands, no tool:
 
-    cat /var/lib/portage/world            # more than one line: programs not decided about
-    git -C /etc/portage status --short    # Portage settings not committed
-    git -C /var/db/repos/local status --short
+    cat /var/lib/portage/world                        # more than one line: programs not decided about
+    git -C /etc/portage status --short                # Portage settings not committed
+    git -C /var/db/repos/local status --short         # overlay changes not committed
+    git -C ~/.local/share/chezmoi status --short      # dotfiles not committed
 
-## 6. Another machine
+## 8. Another machine
 
-After a base install with the same profile. `NAME` is the new machine's host name. This
-section has not been run.
-
-    sudo mv /etc/portage /etc/portage.stage3
-    sudo git clone URL-OF-PORTAGE-REPO /etc/portage
-    sudo cp -a /etc/portage.stage3/gnupg /etc/portage.stage3/make.profile /etc/portage/
-
-    cd /etc/portage
-    sudo mkdir hosts/NAME
-    echo 'MAKEOPTS="-jN -lN"'       | sudo tee hosts/NAME/make.conf
-    echo 'app-meta/* desktop dev'   | sudo tee hosts/NAME/package.use      # this machine's roles
-    sudo ln -s hosts/NAME host
-    sudo eselect profile set default/linux/amd64/23.0/desktop/plasma/systemd
-
-    sudo install -d -o $USER -g $USER /var/db/repos/local
-    git clone URL-OF-OVERLAY /var/db/repos/local
-
-    sudo emerge --sync                                  # also fetches GURU, from repos.conf
-    sudo emerge --ask --noreplace @kernel-lts
-    sudo emerge --ask app-meta/environment              # no -1: this one belongs in world
-    sudo emerge -avuDN @world
-    sudo emerge --ask --depclean
-
-Then add the machine's `CPU_FLAGS_X86` (from `cpuid2cpuflags`) and `VIDEO_CARDS` to
-`hosts/NAME/package.use`, commit `hosts/NAME` and push. Both host files must exist before
-the first `emerge`.
+The steps are in `README.md`. In short: install Git, move the installed `/etc/portage`
+aside and clone this repository in its place, create `hosts/NAME/` and the `host` link
+before the first `emerge`, sync, clone the overlay, `emerge app-meta/environment`, then
+`chezmoi init --apply`. Not run yet.
 
 The roles are in place before the first `emerge` because /etc/portage was cloned, so one
 run is enough.
 
-## 7. Public or private
+## 9. Public or private
 
-Both repositories as they stand on fw13-gentoo hold no secrets (scanned 2026-12-09: no
-tokens, passwords, private addresses or home paths; only public URLs). Publishing them
-shows your hardware, your software list and, in the overlay's history, your name and
-email. A public overlay can be cloned on other machines without credentials. Never put a
-`sync-uri` with a token, or a private binhost address, in a public repository.
+A public repository can be cloned on a new machine before it has any credentials. What
+publishing shows:
 
----
+- `/etc/portage` and the overlay: your hardware, your software list and, in the commit
+  history, your name and email. Scanned 2026-12-09: no tokens, passwords, private
+  addresses or home paths. Never put a `sync-uri` with a token, or a private binhost
+  address, in a public repository.
+- The chezmoi repository: whatever is in the files you add. `.gitconfig` holds your email
+  and `.ssh/config` your host names. Tokens live in files such as `~/.config/gh/hosts.yml`
+  and `.npmrc`; do not add those. Look at `git diff --staged` before every commit.
 
-# Converting fw13-gentoo and ~/gentoo-config
+Git history is permanent. A secret that was pushed is leaked even if a later commit
+removes it. The commit email is set per repository (`git config user.email`) and should be
+decided before the first push.
 
-Where things are now:
+## 10. Where things stand
 
-- `/etc/portage`: a plain root-owned directory, one `make.conf` file.
-- `~/gentoo-config/portage`: a Git repository holding an rsync copy of it. No remote.
-- `~/gentoo-config/overlay`: a link to `/var/db/repos/local`, a Git repository with
-  uncommitted work (`media-gfx/dotwork`, README.md). No remote.
-- `/var/lib/portage/world`: 111 entries. `world_sets`: `@kernel-lts`.
-- Drafts made this evening, in `~/gentoo-config/overlay-draft/`: the metapackage with all
-  111 entries sorted into roles, its `metadata.xml`, and `profiles/categories`.
+fw13-gentoo was converted on 2026-12-09 and 10:
 
-**What was checked.** Steps 1 and 2 below were run on a scratch copy of /etc/portage and of
-the overlay, as a normal user (`PORTAGE_CONFIGROOT`), on 2026-12-09:
+- `/etc/portage` split into common and host files, and made a repository. `emerge --info`
+  was identical before and after.
+- `app-meta/environment` installed with all eight roles; the world file reduced to its one
+  line. `--depclean` then found nothing to remove out of 1327 packages.
+- chezmoi manages the first dotfiles and has a remote.
 
-- `emerge --info` before and after the split differed only in the free-memory line;
-- the metapackage resolved with all six roles on, as the only package to merge;
-- `emerge -pvuDN @world` afterwards: 0 packages;
-- `app-meta/* ...` in the host file did not disturb packages without those flags;
-- `git add -A` with the `.gitignore` above staged no `gnupg/`, `savedconfig/` or
-  `make.profile`, and stored the two host links as links.
+Open:
 
-Not checked: anything needing root (the real merge, the world file change, `--depclean`),
-the remotes, and section 6.
+- `/etc/portage` and the overlay have no remote, so they exist on one disk only.
+- No second machine yet, so `README.md` and section 8 are untested.
+- No settings package (section 4), Plasma script (section 5) or Flatpak script
+  (section 6) has been written.
+- The overlay's own `README.md` still describes the old rsync copy.
 
-## Step 0. Back up
-
-    sudo cp -a /etc/portage /etc/portage.bak
-    sudo cp /var/lib/portage/world /var/lib/portage/world.bak
-    emerge --info > ~/portage-info.before
-
-## Step 1. Split out the host files
-
-    cd /etc/portage
-    sudo mkdir -p hosts/fw13-gentoo
-    sudo ln -s hosts/fw13-gentoo host
-
-    sudo mv make.conf make.conf.tmp
-    sudo mkdir make.conf
-    sudo mv make.conf.tmp make.conf/00-common.conf
-    grep '^MAKEOPTS=' make.conf/00-common.conf | sudo tee hosts/fw13-gentoo/make.conf
-    sudo sed -i '/^MAKEOPTS=/d' make.conf/00-common.conf
-    sudo ln -s ../host/make.conf make.conf/50-host.conf
-
-    cat package.use/00cpu-flags package.use/00video_cards | sudo tee hosts/fw13-gentoo/package.use
-    sudo rm package.use/00cpu-flags package.use/00video_cards
-    sudo ln -s ../host/package.use package.use/00-host
-
-Check:
-
-    emerge --info > ~/portage-info.after
-    diff ~/portage-info.before ~/portage-info.after      # only the "KiB Mem ... free" line may differ
-
-While you are in `00-common.conf`: the comment block at its end ("Later: compiling
-everything tuned for this machine") names the two files you just merged, and both tuned
-lines are already active. Reword or delete it.
-
-## Step 2. The metapackage
-
-First commit what is pending in the overlay (`media-gfx/dotwork`, README.md). Then read
-`~/gentoo-config/overlay-draft/app-meta/environment/environment-20261209.ebuild` and move
-lines between roles until it is how you think of your machines. The draft's roles:
-
-| Role | What it brings |
-|---|---|
-| (none) | system tools, shell, neovim, git, chezmoi, networking, Btrfs, the kernel |
-| `desktop` | Plasma, KDE apps, browsers, office, media, printing, fonts, VPN clients, Flatpak |
-| `dev` | podman, distrobox, helix, vscodium, zed, direnv, just, clojure, uv, gh, lazygit, nodejs |
-| `virt` | libvirt, virt-manager, virtiofsd |
-| `laptop` | power-profiles-daemon, fprintd, sof-firmware |
-| `framework` | framework_tool, fw-fanctrl, framework-charge-limit |
-| `gaming` | game-device-udev-rules |
-
-Then:
-
-    cp -r ~/gentoo-config/overlay-draft/app-meta /var/db/repos/local/
-    cp ~/gentoo-config/overlay-draft/profiles/categories /var/db/repos/local/profiles/
-
-    cd /etc/portage
-    echo 'app-meta/* ~amd64' | sudo tee -a package.accept_keywords/local
-    echo 'app-meta/* desktop dev virt laptop framework gaming' | sudo tee -a hosts/fw13-gentoo/package.use
-
-    emerge --pretend --verbose app-meta/environment
-    # expect one package: app-meta/environment, all six flags on, 0 KiB
-
-    sudo emerge --ask app-meta/environment          # seconds; no -1, so it goes into world
-
-## Step 3. The world file
-
-    echo 'app-meta/environment' | sudo tee /var/lib/portage/world
-    emerge --pretend --depclean                     # expect: nothing to remove
-    emerge --pretend -uDN @world                    # expect: 0 packages, or what was pending before
-
-If `--depclean` wants to remove something you want, you installed it after the draft was
-made (2026-12-09, 111 entries): `sudo cp /var/lib/portage/world.bak /var/lib/portage/world`,
-add it to the ebuild, and repeat this step.
-
-`sys-kernel/gentoo-kernel-bin` is in the metapackage for every machine (it was a plain
-world entry) and is also pinned to 6.18 by the `kernel-lts` set, which stays in
-`world_sets`. Both were kept so nothing changes; decide later whether you want both.
-
-## Step 4. Make /etc/portage a repository
-
-    cd /etc/portage
-    sudo tee .gitignore >/dev/null <<'EOF'
-    # Portage's keyring for binary packages: private keys, made on each machine.
-    /gnupg/
-    # Set with eselect profile on each machine.
-    /make.profile
-    # Written by packages when they are installed.
-    /savedconfig/
-    # The one per-machine link.
-    /host
-    # Pending config updates and editor leftovers.
-    ._cfg*
-    *~
-    *.swp
-    EOF
-
-    sudo git init -b main
-    sudo git config user.name  "YOUR NAME"
-    sudo git config user.email "YOUR EMAIL"      # a noreply address if the repository will be public
-    sudo git add -A
-    sudo git status                              # no gnupg/, no savedconfig/, no make.profile
-    sudo git commit -m "Portage configuration, fw13-gentoo"
-    git config --global --add safe.directory /etc/portage
-
-## Step 5. Commit the overlay, add remotes
-
-    cd /var/db/repos/local
-    git add app-meta profiles/categories
-    git commit -m "Add app-meta/environment: my programs, by role"
-    git remote add origin URL-OF-OVERLAY && git push -u origin main
-
-    cd /etc/portage
-    sudo git remote add origin URL-OF-PORTAGE-REPO
-    sudo --preserve-env=SSH_AUTH_SOCK git push -u origin main
-
-## Step 6. Tidy ~/gentoo-config
-
-    mv ~/gentoo-config/portage ~/gentoo-config/portage-old      # the rsync copy and its sync script
-    ln -s /etc/portage ~/gentoo-config/portage
-
-Afterwards `~/gentoo-config` is two links (`portage`, `overlay`) and this document. Once
-the new setup has run for a while, delete:
-
-- `portage-old/` (its six commits are superseded by the new repository);
-- `overlay-draft/` and `sets-draft/` (the drafts; the sets were replaced by the metapackage);
-- `portage-in-git.md` and `second-roles-and-config-packages.md` (replaced by this document);
-- `/etc/portage.bak`, `/var/lib/portage/world.bak`, `~/portage-info.*`.
-
-Keep `restart-starter.md` if you still want the notes on what a helper might do.
-
-Update the overlay's README.md: it names `~/Work/gentoo-config` and `~/Work/gentoo-overlay`,
-describes the rsync copy, and its "Using it on a machine" section writes keyword and USE
-files by hand, which now arrive with the /etc/portage repository.
-
-## Undo
-
-Before step 4 there is no repository to fall back on, so this is the way back:
-
-    sudo rm -rf /etc/portage && sudo mv /etc/portage.bak /etc/portage
-    sudo cp /var/lib/portage/world.bak /var/lib/portage/world
-    sudo emerge --ask --depclean          # removes app-meta/environment, which installed no files
-
-The overlay changes are undone with Git (`git reset --hard` to the commit before step 5,
-or delete `app-meta/` and `profiles/categories` if not committed yet).
-
-## While doing it by hand
-
-Note each step that was wrong, unclear, or that you had to do more than twice. That list
-is what decides whether anything here deserves a helper.
+While using it, note each step that was wrong, unclear, or that you had to do more than
+twice. That list is what decides whether anything here deserves a helper.
