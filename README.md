@@ -1,0 +1,125 @@
+# /etc/portage
+
+My Portage configuration, shared by all my Gentoo machines. This directory is the Git
+repository; it is cloned straight into `/etc/portage` and owned by root.
+
+It works together with my overlay (`/var/db/repos/local`), which holds
+`app-meta/environment`: one metapackage that lists every program I install, with roles as
+USE flags.
+
+## Layout
+
+    make.conf/
+      00-common.conf                       everything every machine shares
+      50-host.conf -> ../host/make.conf    link, the same on every machine
+    package.use/
+      00-host -> ../host/package.use       link, the same on every machine
+      mesa, pipewire, ...                  common
+    hosts/
+      NAME/make.conf                       MAKEOPTS
+      NAME/package.use                     CPU_FLAGS_X86, VIDEO_CARDS, the machine's roles
+    host -> hosts/NAME                     not tracked: each machine makes this link once
+
+Not tracked (see `.gitignore`): `gnupg/`, `make.profile`, `savedconfig/`, `host`.
+
+## Working in it
+
+    git config --global --add safe.directory /etc/portage    # once per user: status, diff, log without sudo
+    git -C /etc/portage diff
+    sudo git -C /etc/portage commit -am "pipewire: v4l"
+    sudo --preserve-env=SSH_AUTH_SOCK git -C /etc/portage push
+    sudo --preserve-env=SSH_AUTH_SOCK git -C /etc/portage pull
+
+## Setting up a new machine
+
+After a base install (stage3, kernel and bootloader as usual). `NAME` is the new machine's
+host name. This procedure has not been run yet; correct it here when it is.
+
+### 1. Get Git
+
+A stage3 has no Git, and it is needed for the clone and for syncing.
+
+    sudo emerge-webrsync
+    sudo emerge -1 dev-vcs/git
+
+### 2. Swap in this repository
+
+Git will not clone into a directory that has files in it, so move the installed one aside.
+
+    sudo mv /etc/portage /etc/portage.stage3
+    sudo git clone URL-OF-PORTAGE-REPO /etc/portage
+    sudo cp -a /etc/portage.stage3/gnupg /etc/portage.stage3/make.profile /etc/portage/
+
+With an SSH URL, root needs your agent: `sudo --preserve-env=SSH_AUTH_SOCK git clone ...`.
+
+### 3. Create the host files
+
+Do this before running any `emerge`: until these exist, the two tracked links point at
+nothing.
+
+    cd /etc/portage
+    sudo mkdir hosts/NAME
+    echo 'MAKEOPTS="-jN -lN"'      | sudo tee hosts/NAME/make.conf
+    echo 'app-meta/* desktop dev'  | sudo tee hosts/NAME/package.use      # this machine's roles
+    sudo ln -s hosts/NAME host
+
+Add the hardware lines to `hosts/NAME/package.use` now, so the first big `emerge` does not
+build with defaults and then rebuild:
+
+    */* CPU_FLAGS_X86: ...        # what cpuid2cpuflags prints, or the x86-64-v3 list
+    */* VIDEO_CARDS: -* ...       # this machine's graphics drivers
+
+The roles a machine can have are the `IUSE` flags of `app-meta/environment` in the overlay.
+
+### 4. Switch the package tree to Git and sync
+
+`repos.conf/gentoo.conf` syncs the Gentoo tree with Git, but `emerge-webrsync` in step 1
+left a copy that is not a Git repository. Remove it so the sync can clone.
+
+    sudo rm -rf /var/db/repos/gentoo
+    sudo emerge --sync
+    sudo eselect profile set default/linux/amd64/23.0/desktop/plasma/systemd
+
+The same sync clones GURU and the Brave overlay, from `repos.conf/eselect-repo.conf`.
+A complaint about `postsync.d/50-eix-postsync` is expected until `eix` is installed in
+step 5.
+
+### 5. The overlay, then the programs
+
+    sudo install -d -o $USER -g $USER /var/db/repos/local
+    git clone URL-OF-OVERLAY /var/db/repos/local
+
+    sudo emerge --ask --noreplace @kernel-lts
+    sudo emerge --ask app-meta/environment          # no -1: this one belongs in world
+    sudo emerge -avuDN @world
+    sudo emerge --ask --depclean
+
+`cat /var/lib/portage/world` should then show one line, `app-meta/environment`.
+
+### 6. Save the new host
+
+    cd /etc/portage
+    sudo git add hosts/NAME
+    sudo git commit -m "Add host NAME"
+    sudo --preserve-env=SSH_AUTH_SOCK git push
+
+Then, as your own user, the dotfiles: `chezmoi init --apply URL-OF-DOTFILES`.
+
+### What the common files assume
+
+Two things here are common to all machines but fit fw13-gentoo. A machine that differs
+needs them moved into `hosts/fw13-gentoo/`.
+
+- `binrepos.conf/gentoo.conf` prefers x86-64-v3 binary packages. A CPU without AVX2
+  (roughly before 2013) cannot run them.
+- `package.use/systemd-boot`, `installkernel` and `cryptsetup` assume systemd-boot and a
+  LUKS root unlocked in the initramfs.
+
+## Bringing a machine up to date
+
+    cd /etc/portage && sudo --preserve-env=SSH_AUTH_SOCK git pull
+    git -C /var/db/repos/local pull
+    sudo emerge --sync
+    sudo emerge -avuDN @world
+    sudo emerge --ask --depclean
+    chezmoi update
