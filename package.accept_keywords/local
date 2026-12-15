@@ -6,3 +6,4 @@ sys-fs/btrfs-autoscrub ~amd64
 app-backup/rewind ~amd64
 media-gfx/dotwork ~amd64
 app-meta/* ~amd64
+dev-lang/babashka-bin ~amd64
