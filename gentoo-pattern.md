@@ -179,11 +179,14 @@ The roles as they stand:
 - The overlay needs `app-meta` in `profiles/categories`, and Portage needs to accept its
   `~amd64` packages: one line, `*/*::local ~amd64`, in `package.accept_keywords/`.
 
-The metapackage lists the kernel twice: `sys-kernel/gentoo-kernel-bin` for the current
-one and `=sys-kernel/gentoo-kernel-bin-6.18*` for a fallback. Each version of that
-package has its own slot, so both stay installed, and `--depclean` keeps the newest
-match of each line. Change the second line when switching the fallback series. No
-package set is selected; `/var/lib/portage/world_sets` stays empty.
+The metapackage lists the kernel twice: `>=sys-kernel/gentoo-kernel-bin-6.19` for the
+current one and `=sys-kernel/gentoo-kernel-bin-6.18*` for a fallback. Each version of
+that package has its own slot, so both stay installed, and `--depclean` keeps the newest
+match of each line. The lower bound sits just above the fallback series, so one kernel
+can never satisfy both lines: without it, a machine that does not accept the `~amd64`
+kernel gets 6.18 for both and no warning. Change the two lines together when switching
+the fallback series. No package set is selected; `/var/lib/portage/world_sets` stays
+empty.
 
 **The version is the date of the last change.** After editing the list, rename the file
 to today's date:
@@ -349,7 +352,7 @@ fw13-gentoo were installed by hand.
 | Not keep it | nothing: the next `--depclean` removes it |
 | Remove a program everywhere | delete its line, bump, commit; machines drop it at their next update |
 | Change a USE flag, keyword or mask | edit /etc/portage as always, then `sudo git commit` |
-| Give a machine a role, or take one away | edit the `app-meta/*::local` line in its host file, commit, update |
+| Give a machine a role, or take one away | edit the `app-meta/*::local` line in its host file, commit, update; services need a step of their own, see "Changing a machine's roles" in `README.md` |
 | Keep a dotfile | `chezmoi add` it, or `chezmoi re-add` after a change; commit |
 | Publish | push the three repositories |
 | Bring a machine up to date | the update, in `README.md` |

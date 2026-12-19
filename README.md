@@ -139,3 +139,50 @@ needs them moved into `hosts/fw13-gentoo/`.
 The world update re-merges `app-meta/environment` whenever its version, the date of
 its last change, is newer than the installed one. `qlist -Iv app-meta/environment`
 shows which version a machine has.
+
+The update never enables or disables a service. If the preset list gained a unit, this
+shows it (units the presets want enabled that are disabled here); enable the ones you
+want:
+
+    systemctl list-unit-files --no-legend | awk '$2=="disabled" && $3=="enabled" {print $1}'
+    sudo systemctl enable --now UNIT ...
+
+## Changing a machine's roles
+
+Packages follow the role by themselves; services do not. The four cases:
+
+| Case | Packages | Services |
+|---|---|---|
+| New machine | `emerge app-meta/environment`, world update | `systemctl preset-all --preset-mode=enable-only`, once (step 5) |
+| Routine update | world update, depclean | nothing, unless the list above shows a unit |
+| Adding a role | world update | enable the role's units |
+| Removing a role | world update, depclean | disable the role's units first |
+
+Only `desktop`, `virt`, `laptop` and `framework` have services; the other roles need the
+package steps only.
+
+**Adding a role.** Add the flag to the `app-meta/*::local` line in `hosts/NAME/package.use`,
+commit, and run the update. The world update installs the role's programs and rebuilds
+`app-meta/presets` with the role's services in its list. Then:
+
+    systemctl list-unit-files --no-legend | awk '$2=="disabled" && $3=="enabled" {print $1}'
+    sudo systemctl enable --now UNIT ...
+
+For `desktop`, also the sound services for user sessions:
+
+    sudo systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service
+
+Do not run `preset-all` again for this: it would also re-enable any listed service this
+machine has turned off on purpose.
+
+**Removing a role.** Disable its services while their unit files are still installed, then
+remove the flag:
+
+    grep '^enable' /var/db/repos/local/app-meta/presets/files/ROLE.preset
+    sudo systemctl disable --now UNIT ...
+
+Then remove the flag from the host file, commit, and run the update; `--depclean` removes
+the role's programs. For `desktop`, the same `--global` line with `disable`. A service
+that was not disabled first keeps running until the next boot and leaves its link under
+`/etc/systemd/system`; `systemctl disable UNIT` still removes the link afterwards, with a
+complaint that the unit does not exist.
