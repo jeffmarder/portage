@@ -123,7 +123,7 @@ for local changes to packages maintained elsewhere.
 The overlay (`/var/db/repos/local`, its own Git repository, owned by you) holds one
 package that installs nothing and depends on everything you want:
 
-    # app-meta/environment/environment-0.ebuild
+    # app-meta/environment/environment-20261219.ebuild
     EAPI=8
 
     DESCRIPTION="My environment: the programs each of my machines gets, by role"
@@ -183,16 +183,25 @@ package has its own slot, so both stay installed, and `--depclean` keeps the new
 match of each line. Change the second line when switching the fallback series. No
 package set is selected; `/var/lib/portage/world_sets` stays empty.
 
-**The ebuild is edited in place**; it keeps its name and version. Portage reads an
-installed package's dependencies from the overlay's ebuild, not from its record of the
-install (`--dynamic-deps`, on by default; see emerge(1)), so the next world update and
-`--depclean` use the new list. Checked with pretend runs on Portage 3.0.83: a line added
-at the same version is offered by `emerge -uDN @world`, and a line removed is offered by
-`emerge --depclean`. With `--dynamic-deps=n` the added line is not seen.
+**The version is the date of the last change.** After editing the list, rename the file
+to today's date:
 
-The usual update includes `--changed-deps=y` so the installed record used by
-`equery depends` and `qdepends` catches up. This can rebuild other packages too.
-Changes to installed files, including patches, still need a revision bump.
+    git mv app-meta/environment/environment-*.ebuild app-meta/environment/environment-$(date +%Y%m%d).ebuild
+
+The new version makes the world update re-merge the metapackage on every machine, so
+its installed dependency record (what `equery depends` and `qdepends` read) always
+matches the list, and `qlist -Iv app-meta/environment` shows which list a machine has.
+A second change on the same day needs no second bump.
+
+A forgotten bump is not a broken update. Portage reads an installed package's
+dependencies from the overlay's ebuild, not from its record of the install
+(`--dynamic-deps`, on by default; see emerge(1)). Checked with pretend runs on Portage
+3.0.83: a line added at the same version is offered by `emerge -uDN @world`, and a line
+removed is offered by `emerge --depclean`. Only the installed record stays old until the
+next bump.
+
+The same rule holds for every package in the overlay: bump the version or revision when
+it changes.
 
 ## 4. Settings: a file under /etc as a package
 
@@ -315,9 +324,9 @@ fw13-gentoo were installed by hand.
 | To | Do |
 |---|---|
 | Try a program | `sudo emerge -1 foo` |
-| Keep it | add `category/foo` to the metapackage, commit |
+| Keep it | add `category/foo` to the metapackage, bump its version, commit |
 | Not keep it | nothing: the next `--depclean` removes it |
-| Remove a program everywhere | delete its line, commit; machines drop it at their next update |
+| Remove a program everywhere | delete its line, bump, commit; machines drop it at their next update |
 | Change a USE flag, keyword or mask | edit /etc/portage as always, then `sudo git commit` |
 | Give a machine a role, or take one away | edit the `app-meta/*::local` line in its host file, commit, update |
 | Keep a dotfile | `chezmoi add` it, or `chezmoi re-add` after a change; commit |
@@ -338,7 +347,7 @@ and add the line to the metapackage if you want it. (To make this the default, s
     cd /etc/portage && sudo --preserve-env=SSH_AUTH_SOCK git pull
     git -C /var/db/repos/local pull
     sudo emerge --sync
-    sudo emerge -avuDN --changed-deps=y @world
+    sudo emerge -avuDN @world
     sudo emerge --ask --depclean
     chezmoi update
     flatpak update

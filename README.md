@@ -94,7 +94,7 @@ The metapackage lists programs from GURU and the Brave overlay (the `::guru` and
 cloned both before the `emerge` below.
 
     sudo emerge --ask app-meta/environment          # no -1: this one belongs in world
-    sudo emerge -avuDN --changed-deps=y @world
+    sudo emerge -avuDN @world
     sudo emerge --ask --depclean
 
 `cat /var/lib/portage/world` should then show one line, `app-meta/environment`.
@@ -126,10 +126,10 @@ needs them moved into `hosts/fw13-gentoo/`.
     cd /etc/portage && sudo --preserve-env=SSH_AUTH_SOCK git pull
     git -C /var/db/repos/local pull
     sudo emerge --sync
-    sudo emerge -avuDN --changed-deps=y @world
+    sudo emerge -avuDN @world
     sudo emerge --ask --depclean
     chezmoi update
 
-Keep the environment ebuild at the same version when editing its dependencies.
-The update refreshes installed dependency records for packages whose dependencies
-changed. Check the proposed rebuilds before accepting.
+The world update re-merges `app-meta/environment` whenever its version, the date of
+its last change, is newer than the installed one. `qlist -Iv app-meta/environment`
+shows which version a machine has.
