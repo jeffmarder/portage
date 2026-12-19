@@ -22,9 +22,10 @@ You keep working the way you always have. Try a program with `emerge -1`, edit a
 /etc/portage or in your home, and decide afterwards what to keep. Keeping something is a
 line in a file and a commit.
 
-Not covered, on purpose: files that other packages own, and state such as enabled
-services, firewall rules, saved networks, printers and backup profiles. Those are set on
-each machine with their own tools.
+Not covered, on purpose: files that other packages own, and state such as firewall rules,
+saved networks, printers and backup profiles. Those are set on each machine with their
+own tools. Enabled services are in between: the list travels as a systemd preset
+(section 4), and each machine applies it once.
 
 ## 2. /etc/portage as a Git repository
 
@@ -192,7 +193,7 @@ to today's date:
 The new version makes the world update re-merge the metapackage on every machine, so
 its installed dependency record (what `equery depends` and `qdepends` read) always
 matches the list, and `qlist -Iv app-meta/environment` shows which list a machine has.
-A second change on the same day needs no second bump.
+A second change on the same day is a revision: `-r1`.
 
 A forgotten bump is not a broken update. Portage reads an installed package's
 dependencies from the overlay's ebuild, not from its record of the install
@@ -247,6 +248,25 @@ Rules:
   machine; Portage protects the edit across updates.
 - **Not secrets, not state.**
 - Make one only when you catch yourself making the same /etc change on a second machine.
+
+**The one that exists: `app-meta/presets`.** It installs
+`/usr/lib/systemd/system-preset/80-environment.preset`, put together from one file per
+role in the package's `files/`: the services a machine with those roles enables. A preset
+is only systemd's default for `systemctl preset`; installing it enables nothing. On a new
+machine, one command applies it:
+
+    sudo systemctl preset-all --preset-mode=enable-only
+
+`enable-only` matters: Gentoo's `99-default.preset` is `disable *`, so a plain
+`preset-all` turns off everything that is not listed. Afterwards the machine's own
+`systemctl enable` and `disable` stand until `preset` is run again. Checked with
+`systemctl --root` on a scratch copy of fw13-gentoo's unit files: with all roles the
+command enables exactly the system units that machine has enabled.
+
+Two limits. User units have no `disable *` default in Gentoo, so there is no user preset;
+the desktop role's sound services are enabled with one `systemctl --global enable` line
+(see `README.md`). And the file lists `disable` lines for systemd-networkd, because
+systemd's own preset would enable it next to NetworkManager.
 
 ## 5. Home directory: chezmoi
 

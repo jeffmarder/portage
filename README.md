@@ -102,6 +102,12 @@ cloned both before the `emerge` below.
 `/var/lib/portage/world_sets` should be empty or absent. The metapackage asks for two
 kernels: the current `gentoo-kernel-bin` and a 6.18 fallback.
 
+Then enable this machine's services. `app-meta/presets` installed the list for its roles;
+this enables what is listed and disables nothing:
+
+    sudo systemctl preset-all --preset-mode=enable-only
+    sudo systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service   # desktop role
+
 ### 6. Save the new host
 
     cd /etc/portage
