@@ -118,8 +118,7 @@ needs them moved into `hosts/fw13-gentoo/`.
 
 - `binrepos.conf/gentoo.conf` prefers x86-64-v3 binary packages. A CPU without AVX2
   (roughly before 2013) cannot run them.
-- `package.use/systemd-boot`, `installkernel` and `cryptsetup` assume systemd-boot and a
-  LUKS root unlocked in the initramfs.
+- `package.use/boot` assumes systemd-boot and a LUKS root unlocked in the initramfs.
 
 ## Bringing a machine up to date
 
@@ -129,6 +128,7 @@ needs them moved into `hosts/fw13-gentoo/`.
     sudo emerge -avuDN @world
     sudo emerge --ask --depclean
     chezmoi update
+    flatpak update
 
 The world update re-merges `app-meta/environment` whenever its version, the date of
 its last change, is newer than the installed one. `qlist -Iv app-meta/environment`

@@ -1,0 +1,5 @@
+# systemd-boot as the boot loader, kernels installed to it with a dracut initramfs.
+sys-apps/systemd boot
+sys-kernel/installkernel dracut systemd systemd-boot
+# systemd-cryptsetup unlocks the LUKS volume in the initramfs.
+sys-apps/systemd cryptsetup

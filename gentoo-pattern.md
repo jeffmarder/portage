@@ -65,9 +65,10 @@ How the per-machine part works:
 | `hosts/NAME/make.conf` | `MAKEOPTS`; anything else in make.conf that depends on the hardware |
 | `hosts/NAME/package.use` | `CPU_FLAGS_X86`, `VIDEO_CARDS`, and the machine's roles (section 3) |
 
-Everything else is common. A keyword, USE line, mask or patch for a package that is not
-installed does nothing, so settings for laptop-only packages can sit in the common files
-on a desktop.
+Everything else is common. A file in `package.use/` is named for its package, or for its
+purpose when one purpose needs several packages (`boot`, `vaapi`). A keyword, USE line,
+mask or patch for a package that is not installed does nothing, so settings for laptop-only
+packages can sit in the common files on a desktop.
 
 Overlays travel this way too. `repos.conf/` is tracked, so GURU and the Brave overlay are
 defined on every machine, and `emerge --sync` clones any that are missing. The matching
@@ -331,7 +332,7 @@ fw13-gentoo were installed by hand.
 | Give a machine a role, or take one away | edit the `app-meta/*::local` line in its host file, commit, update |
 | Keep a dotfile | `chezmoi add` it, or `chezmoi re-add` after a change; commit |
 | Publish | push the three repositories |
-| Bring a machine up to date | the update, below |
+| Bring a machine up to date | the update, in `README.md` |
 
 **Why `-1`.** `emerge -1` (`--oneshot`) installs without writing to the world file. Portage
 still works out keywords, unmasks and USE changes as usual, and those land in /etc/portage
@@ -342,15 +343,9 @@ reaches the others. If the world file shows more than one line, `sudo emerge --d
 and add the line to the metapackage if you want it. (To make this the default, set
 `EMERGE_DEFAULT_OPTS="--oneshot"` in the common make.conf; not tried here.)
 
-**The update,** on any machine:
-
-    cd /etc/portage && sudo --preserve-env=SSH_AUTH_SOCK git pull
-    git -C /var/db/repos/local pull
-    sudo emerge --sync
-    sudo emerge -avuDN @world
-    sudo emerge --ask --depclean
-    chezmoi update
-    flatpak update
+**The update** is the same on every machine: pull the two repositories, sync, update
+world, depclean, then `chezmoi update` and `flatpak update`. The commands are in
+`README.md`, under "Bringing a machine up to date".
 
 Read the `--depclean` list before saying yes. It is also your reminder: a program you tried
 with `-1` and never added shows up there. Its summary should say `Packages in world: 1`.
