@@ -117,7 +117,7 @@ for local changes to packages maintained elsewhere.
 The overlay (`/var/db/repos/local`, its own Git repository, owned by you) holds one
 package that installs nothing and depends on everything you want:
 
-    # app-meta/environment/environment-20261215.ebuild
+    # app-meta/environment/environment-0.ebuild
     EAPI=8
 
     DESCRIPTION="My environment: the programs each of my machines gets, by role"
