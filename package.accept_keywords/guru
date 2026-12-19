@@ -1,6 +1,6 @@
-app-shells/zsh-autosuggestions ~amd64
-app-shells/direnv ~amd64
-net-vpn/mullvadvpn-app ~amd64
-dev-vcs/lazygit ~amd64
-app-office/obsidian ~amd64
-app-admin/chezmoi ~amd64
+app-shells/zsh-autosuggestions::guru ~amd64
+app-shells/direnv::guru ~amd64
+net-vpn/mullvadvpn-app::guru ~amd64
+dev-vcs/lazygit::guru ~amd64
+app-office/obsidian::guru ~amd64
+app-admin/chezmoi::guru ~amd64

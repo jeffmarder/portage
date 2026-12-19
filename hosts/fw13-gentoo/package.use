@@ -5,4 +5,4 @@
 # Only the graphics drivers this machine needs (the profile default builds
 # drivers for every common GPU).
 */* VIDEO_CARDS: -* amdgpu radeonsi
-app-meta/* desktop productivity media dev virt laptop framework gaming
+app-meta/*::local desktop productivity media dev virt laptop framework gaming

@@ -1,8 +1,6 @@
 # One environment on several Gentoo machines, with plain Portage, Git and chezmoi
 
-Updated 2026-12-10, after fw13-gentoo was converted to it. This is the whole pattern in one
-place: what it is, how each piece works, and how to use it day to day. Setting up a new
-machine is in `README.md`, next to this file.
+See `README.md` for setting up a new machine.
 
 There is no helper program. Every step is a file you edit or a stock command.
 
@@ -106,16 +104,20 @@ Git refuses to work in a repository another user owns. The `safe.directory` line
 for your user, that this one is trusted, so `status`, `diff` and `log` work without sudo.
 Anything that writes still needs sudo.
 
-`emerge --autounmask-write` puts its changes in `package.use/zz-autounmask` (and the
-matching keyword file). Read them in `git diff` and commit them, or move the lines into a
-named file first.
+Portage appends autounmask suggestions to the last file in each directory,
+subject to config protection. Keep `zz-autounmask` last in both `package.use/`
+and `package.accept_keywords/`. Review pending config updates and move permanent
+rules into named files before committing. Scope GURU keyword exceptions to `::guru`.
+
+Keep patches for local software in the overlay package. Use Portage's `patches/`
+for local changes to packages maintained elsewhere.
 
 ## 3. Programs: one metapackage, roles as USE flags
 
 The overlay (`/var/db/repos/local`, its own Git repository, owned by you) holds one
 package that installs nothing and depends on everything you want:
 
-    # app-meta/environment/environment-20261209.ebuild
+    # app-meta/environment/environment-20261215.ebuild
     EAPI=8
 
     DESCRIPTION="My environment: the programs each of my machines gets, by role"
@@ -144,11 +146,11 @@ The roles as they stand:
 | Role | What it brings |
 |---|---|
 | (none) | system tools, shell, neovim, git, chezmoi, networking, Btrfs, the kernel |
-| `desktop` | Plasma, KDE apps, browsers, fonts, printing, VPN clients, Flatpak |
+| `desktop` | Btrfs Assistant, Rewind, Plasma, KDE apps, browsers, fonts, printing, VPN clients, Flatpak |
 | `productivity` | LibreOffice, Obsidian, Calibre, Libation |
 | `media` | GIMP, Inkscape, Kdenlive |
-| `dev` | podman, distrobox, editors, direnv, just, language tools, gh, lazygit |
-| `virt` | libvirt, virt-manager, virtiofsd |
+| `dev` | podman, distrobox, Helix, VSCodium and Zed with desktop, direnv, just, language tools, gh, lazygit |
+| `virt` | libvirt and virtiofsd, plus virt-manager with desktop |
 | `laptop` | power-profiles-daemon, fprintd, sof-firmware |
 | `framework` | framework_tool, fw-fanctrl, framework-charge-limit |
 | `gaming` | game-device-udev-rules |
@@ -157,21 +159,22 @@ The roles as they stand:
 - A machine says which roles it has in its host file:
 
       # /etc/portage/hosts/NAME/package.use
-      app-meta/* desktop productivity dev
+      app-meta/*::local desktop productivity dev
 
-  `app-meta/*` covers the metapackage and the settings packages of section 4. Flags a
+  `app-meta/*::local` covers the metapackage and the settings packages of section 4. Flags a
   package does not have are ignored.
 - The world file (`/var/lib/portage/world`) holds one line, `app-meta/environment`. That
-  is what makes the metapackage the single list: anything not reachable from it is removed
-  by `emerge --depclean`. A program that still has its own line in world stays installed
-  whatever the ebuild says.
+  is the list of explicitly selected packages. An extra entry there keeps a program
+  installed even if you remove it from the metapackage. The profile and selected
+  sets also contribute to the dependency graph.
 - Something for one machine only is a role that only that machine turns on.
 - The overlay needs `app-meta` in `profiles/categories`, and Portage needs to accept its
-  `~amd64` packages: one line, `app-meta/* ~amd64`, in `package.accept_keywords/`.
+  `~amd64` packages: one line, `*/*::local ~amd64`, in `package.accept_keywords/`.
 
-`emerge --depclean` reports `Packages in world: 2` on fw13-gentoo: the metapackage and the
-`kernel-lts` set (`/etc/portage/sets/kernel-lts`, listed in `world_sets`), which pins
-`gentoo-kernel-bin` to 6.18. The kernel is also a line in the metapackage. Both were kept.
+The metapackage requests the current `gentoo-kernel-bin`. A separate selected set,
+`@kernel-lts` in `/var/lib/portage/world_sets`, keeps a 6.18 fallback. Change
+`sets/kernel-lts` when switching the fallback series. Review both files when
+checking what the machine keeps.
 
 **The ebuild is edited in place**; it keeps its name and version. Portage reads an
 installed package's dependencies from the overlay's ebuild, not from its record of the
@@ -180,13 +183,13 @@ install (`--dynamic-deps`, on by default; see emerge(1)), so the next world upda
 at the same version is offered by `emerge -uDN @world`, and a line removed is offered by
 `emerge --depclean`. With `--dynamic-deps=n` the added line is not seen.
 
-The record under `/var/db/pkg` keeps the old list until the metapackage is rebuilt, and
-`equery depends` and `qdepends` read that record. Adding `--changed-deps=y` to the world
-update rebuilds it.
+The usual update includes `--changed-deps=y` so the installed record used by
+`equery depends` and `qdepends` catches up. This can rebuild other packages too.
+Changes to installed files, including patches, still need a revision bump.
 
 ## 4. Settings: a file under /etc as a package
 
-None of these exist yet; this is the form for the first one. For a setting of your own
+This is an example. For a setting of your own
 that every machine (or every machine with a role) should have:
 
     # app-meta/etc-sshd/etc-sshd-20261209.ebuild
@@ -214,7 +217,7 @@ What Portage then does:
 
 | Case | Result |
 |---|---|
-| You change the file in the overlay | every machine gets it on its next update |
+| You change the file in the overlay | bump the package revision to ship it on the next update |
 | You edited the file by hand on one machine | yours is kept; the new one waits for `dispatch-conf` |
 | You remove the file from the package | it is removed from every machine |
 | You drop the package from the metapackage | `--depclean` removes it and its files |
@@ -309,7 +312,7 @@ fw13-gentoo were installed by hand.
 | Not keep it | nothing: the next `--depclean` removes it |
 | Remove a program everywhere | delete its line, commit; machines drop it at their next update |
 | Change a USE flag, keyword or mask | edit /etc/portage as always, then `sudo git commit` |
-| Give a machine a role, or take one away | edit the `app-meta/*` line in its host file, commit, update |
+| Give a machine a role, or take one away | edit the `app-meta/*::local` line in its host file, commit, update |
 | Keep a dotfile | `chezmoi add` it, or `chezmoi re-add` after a change; commit |
 | Publish | push the three repositories |
 | Bring a machine up to date | the update, below |
@@ -328,18 +331,18 @@ and add the line to the metapackage if you want it. (To make this the default, s
     cd /etc/portage && sudo --preserve-env=SSH_AUTH_SOCK git pull
     git -C /var/db/repos/local pull
     sudo emerge --sync
-    sudo emerge -avuDN @world
+    sudo emerge -avuDN --changed-deps=y @world
     sudo emerge --ask --depclean
     chezmoi update
     flatpak update
 
 Read the `--depclean` list before saying yes. It is also your reminder: a program you tried
-with `-1` and never added shows up there. Its summary should say `Packages in world: 2`;
-a larger number means the world file has grown.
+with `-1` and never added shows up there. Check both `world` and `world_sets` if the count changes.
 
 **What have I not saved?** Four commands, no tool:
 
     cat /var/lib/portage/world                        # more than one line: programs not decided about
+    cat /var/lib/portage/world_sets                   # expected @kernel-lts
     git -C /etc/portage status --short                # Portage settings not committed
     git -C /var/db/repos/local status --short         # overlay changes not committed
     git -C ~/.local/share/chezmoi status --short      # dotfiles not committed
@@ -371,23 +374,7 @@ Git history is permanent. A secret that was pushed is leaked even if a later com
 removes it. The commit email is set per repository (`git config user.email`) and should be
 decided before the first push.
 
-## 10. Where things stand
+## 10. Still to test
 
-fw13-gentoo was converted on 2026-12-09 and 10:
-
-- `/etc/portage` split into common and host files, and made a repository. `emerge --info`
-  was identical before and after.
-- `app-meta/environment` installed with all eight roles; the world file reduced to its one
-  line. `--depclean` then found nothing to remove out of 1327 packages.
-- chezmoi manages the first dotfiles and has a remote.
-
-Open:
-
-- `/etc/portage` and the overlay have no remote, so they exist on one disk only.
-- No second machine yet, so `README.md` and section 8 are untested.
-- No settings package (section 4), Plasma script (section 5) or Flatpak script
-  (section 6) has been written.
-- The overlay's own `README.md` still describes the old rsync copy.
-
-While using it, note each step that was wrong, unclear, or that you had to do more than
-twice. That list is what decides whether anything here deserves a helper.
+Run the setup in `README.md` on a fresh machine and try adding and removing roles.
+Record any step that was wrong, unclear or repetitive before deciding on a helper.

@@ -62,7 +62,7 @@ nothing.
     sudo mkdir hosts/NAME
     echo "MAKEOPTS=\"-j$(nproc) -l$(($(nproc) + 1))\"" | sudo tee hosts/NAME/make.conf
     cpuid2cpuflags                 | sudo tee    hosts/NAME/package.use   # the */* CPU_FLAGS_X86 line
-    echo 'app-meta/* desktop dev'  | sudo tee -a hosts/NAME/package.use   # this machine's roles
+    echo 'app-meta/*::local desktop dev'  | sudo tee -a hosts/NAME/package.use   # this machine's roles
     sudo ln -s hosts/NAME host
 
 Add the graphics line to `hosts/NAME/package.use` by hand now, so the first big `emerge`
@@ -70,7 +70,8 @@ does not build drivers for every common GPU and then rebuild:
 
     */* VIDEO_CARDS: -* ...       # this machine's graphics drivers
 
-The roles a machine can have are the `IUSE` flags of `app-meta/environment` in the overlay.
+Use the desktop role for graphical development editors and virt-manager alongside
+the dev and virt roles respectively. The roles a machine can have are the `IUSE` flags of `app-meta/environment` in the overlay.
 
 ### 4. Switch the package tree to Git and sync
 
@@ -96,10 +97,13 @@ cloned both before the `emerge` below.
 
     sudo emerge --ask --noreplace @kernel-lts
     sudo emerge --ask app-meta/environment          # no -1: this one belongs in world
-    sudo emerge -avuDN @world
+    sudo emerge -avuDN --changed-deps=y @world
     sudo emerge --ask --depclean
 
 `cat /var/lib/portage/world` should then show one line, `app-meta/environment`.
+
+The separate `world_sets` file should contain `@kernel-lts`. This keeps a 6.18
+fallback alongside the current kernel selected by the metapackage.
 
 ### 6. Save the new host
 
@@ -125,6 +129,10 @@ needs them moved into `hosts/fw13-gentoo/`.
     cd /etc/portage && sudo --preserve-env=SSH_AUTH_SOCK git pull
     git -C /var/db/repos/local pull
     sudo emerge --sync
-    sudo emerge -avuDN @world
+    sudo emerge -avuDN --changed-deps=y @world
     sudo emerge --ask --depclean
     chezmoi update
+
+Keep the environment ebuild at the same version when editing its dependencies.
+The update refreshes installed dependency records for packages whose dependencies
+changed. Check the proposed rebuilds before accepting.
