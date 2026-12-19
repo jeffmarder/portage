@@ -173,16 +173,16 @@ The roles as they stand:
 `kernel-lts` set (`/etc/portage/sets/kernel-lts`, listed in `world_sets`), which pins
 `gentoo-kernel-bin` to 6.18. The kernel is also a line in the metapackage. Both were kept.
 
-**After changing the ebuild, rename it** to a new version, so Portage records the new list:
+**The ebuild is edited in place**; it keeps its name and version. Portage reads an
+installed package's dependencies from the overlay's ebuild, not from its record of the
+install (`--dynamic-deps`, on by default; see emerge(1)), so the next world update and
+`--depclean` use the new list. Checked with pretend runs on Portage 3.0.83: a line added
+at the same version is offered by `emerge -uDN @world`, and a line removed is offered by
+`emerge --depclean`. With `--dynamic-deps=n` the added line is not seen.
 
-    cd /var/db/repos/local/app-meta/environment
-    git mv environment-*.ebuild environment-$(date +%Y%m%d).ebuild     # add .1 for a second change that day
-
-`git mv` only works on a file Git already tracks. For an ebuild that has never been
-committed, edit it freely; no rename is needed until it has been installed once.
-
-Editing in place mostly works too, because Portage reads dependencies from the overlay by
-default (`--dynamic-deps`, emerge(1)); the rename removes the doubt.
+The record under `/var/db/pkg` keeps the old list until the metapackage is rebuilt, and
+`equery depends` and `qdepends` read that record. Adding `--changed-deps=y` to the world
+update rebuilds it.
 
 ## 4. Settings: a file under /etc as a package
 
@@ -305,9 +305,9 @@ fw13-gentoo were installed by hand.
 | To | Do |
 |---|---|
 | Try a program | `sudo emerge -1 foo` |
-| Keep it | add `category/foo` to the metapackage, rename the ebuild, commit |
+| Keep it | add `category/foo` to the metapackage, commit |
 | Not keep it | nothing: the next `--depclean` removes it |
-| Remove a program everywhere | delete its line, rename, commit; machines drop it at their next update |
+| Remove a program everywhere | delete its line, commit; machines drop it at their next update |
 | Change a USE flag, keyword or mask | edit /etc/portage as always, then `sudo git commit` |
 | Give a machine a role, or take one away | edit the `app-meta/*` line in its host file, commit, update |
 | Keep a dotfile | `chezmoi add` it, or `chezmoi re-add` after a change; commit |

@@ -37,10 +37,11 @@ host name. This procedure has not been run yet; correct it here when it is.
 
 ### 1. Get Git
 
-A stage3 has no Git, and it is needed for the clone and for syncing.
+A stage3 has no Git, and it is needed for the clone and for syncing. `cpuid2cpuflags`
+is for step 3.
 
     sudo emerge-webrsync
-    sudo emerge -1 dev-vcs/git
+    sudo emerge -1 dev-vcs/git app-portage/cpuid2cpuflags
 
 ### 2. Swap in this repository
 
@@ -59,14 +60,14 @@ nothing.
 
     cd /etc/portage
     sudo mkdir hosts/NAME
-    echo 'MAKEOPTS="-jN -lN"'      | sudo tee hosts/NAME/make.conf
-    echo 'app-meta/* desktop dev'  | sudo tee hosts/NAME/package.use      # this machine's roles
+    echo "MAKEOPTS=\"-j$(nproc) -l$(($(nproc) + 1))\"" | sudo tee hosts/NAME/make.conf
+    cpuid2cpuflags                 | sudo tee    hosts/NAME/package.use   # the */* CPU_FLAGS_X86 line
+    echo 'app-meta/* desktop dev'  | sudo tee -a hosts/NAME/package.use   # this machine's roles
     sudo ln -s hosts/NAME host
 
-Add the hardware lines to `hosts/NAME/package.use` now, so the first big `emerge` does not
-build with defaults and then rebuild:
+Add the graphics line to `hosts/NAME/package.use` by hand now, so the first big `emerge`
+does not build drivers for every common GPU and then rebuild:
 
-    */* CPU_FLAGS_X86: ...        # what cpuid2cpuflags prints, or the x86-64-v3 list
     */* VIDEO_CARDS: -* ...       # this machine's graphics drivers
 
 The roles a machine can have are the `IUSE` flags of `app-meta/environment` in the overlay.
@@ -88,6 +89,10 @@ step 5.
 
     sudo install -d -o $USER -g $USER /var/db/repos/local
     git clone URL-OF-OVERLAY /var/db/repos/local
+
+The metapackage lists programs from GURU and the Brave overlay (the `::guru` and
+`::another-brave-overlay` lines in `package.unmask/`), so the sync in step 4 must have
+cloned both before the `emerge` below.
 
     sudo emerge --ask --noreplace @kernel-lts
     sudo emerge --ask app-meta/environment          # no -1: this one belongs in world
