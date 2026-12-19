@@ -83,8 +83,6 @@ left a copy that is not a Git repository. Remove it so the sync can clone.
     sudo eselect profile set default/linux/amd64/23.0/desktop/plasma/systemd
 
 The same sync clones GURU and the Brave overlay, from `repos.conf/eselect-repo.conf`.
-A complaint about `postsync.d/50-eix-postsync` is expected until `eix` is installed in
-step 5.
 
 ### 5. The overlay, then the programs
 

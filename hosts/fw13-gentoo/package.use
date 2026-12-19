@@ -5,4 +5,6 @@
 # Only the graphics drivers this machine needs (the profile default builds
 # drivers for every common GPU).
 */* VIDEO_CARDS: -* amdgpu radeonsi
+# radeonsi is the Mesa driver; for X it would pull the old ATI driver.
+x11-base/xorg-drivers VIDEO_CARDS: -radeonsi
 app-meta/*::local desktop productivity media dev virt laptop framework gaming

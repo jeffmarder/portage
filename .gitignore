@@ -6,6 +6,8 @@
 /savedconfig/
 # The one per-machine link.
 /host
+# Installed by app-portage/eix.
+/postsync.d/50-eix-postsync
 # Pending config updates and editor leftovers.
 ._cfg*
 *~

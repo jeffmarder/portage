@@ -84,6 +84,8 @@ tracked beside them.
     /savedconfig/
     # The one per-machine link.
     /host
+    # Installed by app-portage/eix.
+    /postsync.d/50-eix-postsync
     # Pending config updates and editor leftovers.
     ._cfg*
     *~
@@ -107,7 +109,11 @@ Anything that writes still needs sudo.
 Portage appends autounmask suggestions to the last file in each directory,
 subject to config protection. Keep `zz-autounmask` last in both `package.use/`
 and `package.accept_keywords/`. Review pending config updates and move permanent
-rules into named files before committing. Scope GURU keyword exceptions to `::guru`.
+rules into named files before committing.
+
+GURU packages carry only testing keywords, so `package.accept_keywords/guru` accepts
+the whole overlay (`*/*::guru ~amd64`). `package.unmask/guru` alone decides which GURU
+packages can be installed.
 
 Keep patches for local software in the overlay package. Use Portage's `patches/`
 for local changes to packages maintained elsewhere.
