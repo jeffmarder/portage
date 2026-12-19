@@ -40,7 +40,7 @@ sync by hand, and `git status` there shows what you changed since the last commi
         mesa, pipewire, ...                    tracked, common
         00-host -> ../host/package.use         tracked link
       package.accept_keywords/  package.mask/  package.unmask/
-      env/  package.env  patches/  repos.conf/  binrepos.conf/  sets/
+      env/  package.env  repos.conf/  binrepos.conf/
       hosts/
         fw13-gentoo/   make.conf  package.use  tracked: every machine's files are here
         NAME/          make.conf  package.use
@@ -171,16 +171,17 @@ The roles as they stand:
   package does not have are ignored.
 - The world file (`/var/lib/portage/world`) holds one line, `app-meta/environment`. That
   is the list of explicitly selected packages. An extra entry there keeps a program
-  installed even if you remove it from the metapackage. The profile and selected
-  sets also contribute to the dependency graph.
+  installed even if you remove it from the metapackage. The profile's system set
+  also contributes to the dependency graph.
 - Something for one machine only is a role that only that machine turns on.
 - The overlay needs `app-meta` in `profiles/categories`, and Portage needs to accept its
   `~amd64` packages: one line, `*/*::local ~amd64`, in `package.accept_keywords/`.
 
-The metapackage requests the current `gentoo-kernel-bin`. A separate selected set,
-`@kernel-lts` in `/var/lib/portage/world_sets`, keeps a 6.18 fallback. Change
-`sets/kernel-lts` when switching the fallback series. Review both files when
-checking what the machine keeps.
+The metapackage lists the kernel twice: `sys-kernel/gentoo-kernel-bin` for the current
+one and `=sys-kernel/gentoo-kernel-bin-6.18*` for a fallback. Each version of that
+package has its own slot, so both stay installed, and `--depclean` keeps the newest
+match of each line. Change the second line when switching the fallback series. No
+package set is selected; `/var/lib/portage/world_sets` stays empty.
 
 **The ebuild is edited in place**; it keeps its name and version. Portage reads an
 installed package's dependencies from the overlay's ebuild, not from its record of the
@@ -343,12 +344,11 @@ and add the line to the metapackage if you want it. (To make this the default, s
     flatpak update
 
 Read the `--depclean` list before saying yes. It is also your reminder: a program you tried
-with `-1` and never added shows up there. Check both `world` and `world_sets` if the count changes.
+with `-1` and never added shows up there. Its summary should say `Packages in world: 1`.
 
 **What have I not saved?** Four commands, no tool:
 
     cat /var/lib/portage/world                        # more than one line: programs not decided about
-    cat /var/lib/portage/world_sets                   # expected @kernel-lts
     git -C /etc/portage status --short                # Portage settings not committed
     git -C /var/db/repos/local status --short         # overlay changes not committed
     git -C ~/.local/share/chezmoi status --short      # dotfiles not committed

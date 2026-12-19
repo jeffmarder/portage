@@ -93,15 +93,14 @@ The metapackage lists programs from GURU and the Brave overlay (the `::guru` and
 `::another-brave-overlay` lines in `package.unmask/`), so the sync in step 4 must have
 cloned both before the `emerge` below.
 
-    sudo emerge --ask --noreplace @kernel-lts
     sudo emerge --ask app-meta/environment          # no -1: this one belongs in world
     sudo emerge -avuDN --changed-deps=y @world
     sudo emerge --ask --depclean
 
 `cat /var/lib/portage/world` should then show one line, `app-meta/environment`.
 
-The separate `world_sets` file should contain `@kernel-lts`. This keeps a 6.18
-fallback alongside the current kernel selected by the metapackage.
+`/var/lib/portage/world_sets` should be empty or absent. The metapackage asks for two
+kernels: the current `gentoo-kernel-bin` and a 6.18 fallback.
 
 ### 6. Save the new host
 
