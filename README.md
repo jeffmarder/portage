@@ -14,7 +14,7 @@ USE flags.
       50-host.conf -> ../host/make.conf    link, the same on every machine
     package.use/
       00-host -> ../host/package.use       link, the same on every machine
-      mesa, pipewire, ...                  common
+      cups, pipewire, ...                  common
     hosts/
       NAME/make.conf                       MAKEOPTS
       NAME/package.use                     CPU_FLAGS_X86, VIDEO_CARDS, the machine's roles

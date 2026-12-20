@@ -33,12 +33,12 @@ own tools. Enabled services are in between: the list travels as a systemd preset
 sync by hand, and `git status` there shows what you changed since the last commit.
 
     /etc/portage/
-      .gitignore  README.md  gentoo-pattern.md
+      .gitignore  README.md  environment-package-pattern.md
       make.conf/
         00-common.conf                         tracked: everything every machine shares
         50-host.conf -> ../host/make.conf      tracked link
       package.use/
-        mesa, pipewire, ...                    tracked, common
+        cups, pipewire, ...                    tracked, common
         00-host -> ../host/package.use         tracked link
       package.accept_keywords/  package.mask/  package.unmask/
       env/  package.env  repos.conf/  binrepos.conf/
