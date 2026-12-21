@@ -1,0 +1,2 @@
+# Required by app-crypt/swtpm through libvirt.
+net-libs/gnutls pkcs11 tools

@@ -1,0 +1,2 @@
+app-emulation/libvirt firewalld
+kde-plasma/plasma-firewall firewalld -ufw
