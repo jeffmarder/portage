@@ -1,0 +1,3 @@
+post_src_install() {
+    dosym -r /usr/share/clojure-tools/lib/clojure /usr/bin/clojure
+}

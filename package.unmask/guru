@@ -6,3 +6,4 @@ app-office/obsidian::guru
 app-admin/chezmoi::guru
 dev-util/nvchecker::guru
 gui-apps/wtype::guru
+dev-util/opencode-bin::guru
